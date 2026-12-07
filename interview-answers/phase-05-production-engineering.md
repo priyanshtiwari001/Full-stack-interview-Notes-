@@ -2159,6 +2159,10 @@ flowchart TD
 
 **Interview answer.** Rollback restores a known-good artifact and compatible configuration. First stop the rollout and preserve the failed revision's evidence. Treat schema and side effects as separate recovery decisions.
 
+**Interviewer follow-up.** You roll back the API image, but the release already queued 8,000 emails. What do you do before resuming workers?
+
+Pause the affected consumer. Inventory queued, in-flight and confirmed sends using job IDs and provider receipts. Cancel invalid queued jobs, reconcile uncertain sends and replay only eligible jobs with duplicate protection. Check queue age and sample receipts before restoring throughput.
+
 **Example**
 
 ```text

@@ -16,6 +16,10 @@ Use a real project for professional ownership questions. The examples below are 
 
 **Answer approach.** Give the user, their problem, the product, your ownership and one outcome in sixty seconds. Then invite a deeper question on the part you can defend.
 
+**Interviewer follow-up.** What decision was yours, who challenged it, and what evidence would make you reverse it?
+
+Choose one real decision. Name the competing option, the constraint your colleague raised, the evidence available at the time and the observed outcome. Distinguish your own implementation or decision from the team’s contribution. If the outcome is unknown, describe what you could measure today.
+
 **Example**
 
 ```text

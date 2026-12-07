@@ -4898,30 +4898,52 @@ flowchart TD
 
 **Practical SQL questions**
 
-**Answer.** Lock both accounts in ID order and require distinct IDs, a positive amount, compatible currency and sufficient funds. On one connection verify two locked rows and one row per update, rolling back on any failed check. Commit only after both writes succeed.
+**Answer.** Acquire both row locks in a consistent order and check every precondition before crediting the destination. Use integer minor units and reject mixed currencies. An error rolls back the function call. This gives atomic balance changes; an API that accepts retries also needs a unique, durable transfer-attempt ID.
 
 **Example.**
 
 ```sql
-BEGIN;
-SELECT id,currency,balance FROM accounts WHERE id IN ($1,$2) ORDER BY id FOR UPDATE;
--- Application validates both locked rows and amount before proceeding.
-UPDATE accounts SET balance=balance-$3 WHERE id=$1 AND balance>=$3 RETURNING id;
-UPDATE accounts SET balance=balance+$3 WHERE id=$2 RETURNING id;
--- Application commits only after verifying both results.
-COMMIT;
+-- Schema contract: id is a bigint primary key; currency and balance_cents are NOT NULL.
+-- balance_cents is bigint with CHECK (balance_cents >= 0).
+CREATE OR REPLACE FUNCTION transfer_cents(src bigint, dst bigint, amount bigint)
+RETURNS void LANGUAGE plpgsql AS $$
+DECLARE
+    locked_count integer;
+    source_currency text;
+    destination_currency text;
+BEGIN
+    IF src IS NULL OR dst IS NULL OR src = dst OR amount IS NULL OR amount <= 0 THEN
+        RAISE EXCEPTION 'Invalid transfer';
+    END IF;
+
+    PERFORM id FROM accounts WHERE id IN (src, dst) ORDER BY id FOR UPDATE;
+    GET DIAGNOSTICS locked_count = ROW_COUNT;
+    IF locked_count <> 2 THEN RAISE EXCEPTION 'Unknown account'; END IF;
+    SELECT currency INTO source_currency FROM accounts WHERE id = src;
+    SELECT currency INTO destination_currency FROM accounts WHERE id = dst;
+    IF source_currency <> destination_currency THEN RAISE EXCEPTION 'Currency mismatch'; END IF;
+
+    UPDATE accounts SET balance_cents = balance_cents - amount
+    WHERE id = src AND balance_cents >= amount;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Insufficient funds'; END IF;
+    UPDATE accounts SET balance_cents = balance_cents + amount WHERE id = dst;
+END;
+$$;
+
+-- One statement. Any uncaught error rolls back both balance changes.
+SELECT transfer_cents(1, 2, 250);
 ```
 
 **Diagram.**
 
 ```mermaid
 flowchart TD
-    N0["Input rows"]
-    N1["an atomic account balance transfer"]
-    N0 --> N1
-    N2["Query result"]
-    N1 --> N2
+    A["Lock both accounts by ID"] --> B{"Two accounts, same currency, sufficient funds?"}
+    B -->|Yes| C["Debit and credit in one transaction"]
+    B -->|No| D["Raise error; roll back"]
 ```
+
+**Interviewer follow-up.** The database commits and the HTTP connection drops. Is it safe to call the function again? A second call can move the money again. Bind a caller-scoped transfer ID to the amount and accounts, and commit that record with the transfer. Concurrent duplicate requests must replay the recorded result.
 
 ### 106. Implement concurrent inventory updates safely.
 

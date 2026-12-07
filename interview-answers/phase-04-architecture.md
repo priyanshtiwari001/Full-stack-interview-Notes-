@@ -4747,6 +4747,10 @@ flowchart TD
 
 **Answer.** With a fixed replica set of N, read and write quorums overlap when R+W>N. Overlap alone does not establish linearizability: version selection, write protocol, concurrent writes and membership matter.
 
+**Interviewer follow-up.** Three replicas A, B and C use two acknowledgements for a write and two responses for a read. A and B acknowledge version 8. Your read receives version 7 from C first. Can you return it?
+
+Wait for the second response. For this single completed write with no concurrent writers, at least one responding replica has version 8. Compare versions using the store’s ordering rule. If only C is reachable, this read cannot meet its quorum. Returning a stale value would require an explicitly weaker read contract.
+
 **Worked example**
 
 ```text

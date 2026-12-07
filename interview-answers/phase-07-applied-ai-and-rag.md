@@ -2072,6 +2072,10 @@ flowchart TD
 
 **Interview answer.** RAG retrieves external evidence at inference time and conditions generation on selected passages. Success requires both finding relevant authorized evidence and using it correctly; either stage can fail independently.
 
+**Interviewer follow-up.** A policy assistant gets 12 of 20 refund questions wrong. How would you decide which component to change first?
+
+Freeze the questions, model, prompt and decoding settings. Label the active policy passage for each question, inspect the exact context sent to the model, then rerun the same questions with the labeled passage supplied directly. Suppose eight failures become correct and four persist. Trace the eight through retrieval, reranking and truncation. Inspect the remaining four for missed exceptions, ambiguous labels or unsupported claims. Keep results paired by question so improvements on easy cases cannot hide regressions.
+
 **Example**
 
 ```text

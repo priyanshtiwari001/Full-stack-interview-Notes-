@@ -10,6 +10,8 @@ Use this worksheet with the [original question bank](../ai_full_stack_interview_
 | L3 | You can implement it independently and test edge cases. |
 | L4 | You can troubleshoot a production scenario and justify a trade-off. |
 
+**Senior mock interview.** After your first answer, have a partner change one assumption. Explain which part of your answer changes, which guarantee still holds and what observation would make you revise your decision. Record the first follow-up where you needed a hint. Use that question for your next practice session.
+
 ### How do I assess a topic?
 
 **Answer.** Attempt a representative task without notes. Record the highest level you can demonstrate consistently and write down the specific gap to close. Use P0 to identify essential topics, then work through P1 and relevant P2 material.

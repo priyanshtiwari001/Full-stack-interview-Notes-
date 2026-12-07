@@ -2038,8 +2038,32 @@ flowchart TD
 
 **Example.**
 
-```js
-if (!response.ok) throw new Error("HTTP " + response.status); const data = await response.json();
+```jsx
+import { useEffect, useState } from "react";
+
+function useFetch(url) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    if (!url) return;
+    const controller = new AbortController();
+    let current = true;
+    setResult({ url, status: "loading" });
+    async function load() {
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        if (current) setResult({ url, status: "ready", data });
+      } catch (error) {
+        if (current) setResult({ url, status: "error", error });
+      }
+    }
+    void load();
+    return () => { current = false; controller.abort(); };
+  }, [url]);
+  if (!url) return { status: "idle" };
+  return result?.url === url ? result : { status: "loading" };
+}
 ```
 
 **Diagram.**
@@ -2052,6 +2076,8 @@ flowchart TD
     N2["publish matching outcome"]
     N1 --> N2
 ```
+
+**Interviewer follow-up.** Search A is slow; search B returns first. Resolve the mocked responses in reverse order and assert that B stays visible. Also switch to an empty URL and unmount during parsing. The request key protects rendering on a prop change; effect cleanup prevents an obsolete completion from updating state.
 
 ### 65. P0 — Custom `useDebounce` hook.
 

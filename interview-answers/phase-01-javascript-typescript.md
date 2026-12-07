@@ -90,8 +90,16 @@ flowchart LR
 
 **Example.**
 
-```text
-if (true) { var x = 1; const y = { n: 1 }; y.n++; } console.log(x); prints 1. Reading y outside that block throws if there is no outer binding.
+```js
+function inspectScope() {
+  if (true) {
+    var count = 1;
+    const box = { count: 1 };
+    box.count++;
+  }
+  return count; // box is out of scope here.
+}
+console.assert(inspectScope() === 1);
 ```
 
 **Diagram.**
@@ -167,7 +175,7 @@ flowchart LR
 const x = 1; { console.log(x); let x = 2; }
 ```
 
-throws because the inner declaration shadows the outer binding throughout the block.
+This example throws because the inner declaration shadows the outer binding throughout the block.
 
 **Diagram.**
 
@@ -215,7 +223,7 @@ flowchart LR
 function a() { return b(); } function b() { return 3; } a();
 ```
 
-runs global → a → b, then returns through a.
+This example runs global → a → b, then returns through a.
 
 **Diagram.**
 
@@ -557,7 +565,7 @@ flowchart LR
 const [first, ...rest] = [1, 2, 3]; const again = [first, ...rest];
 ```
 
-collects `[2, 3]` and then expands it.
+This example collects `[2, 3]` and then expands it.
 
 **Diagram.**
 
@@ -1116,7 +1124,7 @@ flowchart LR
 const updated = { ...state, user: { ...state.user, name: "Asha" } };
 ```
 
-replaces the changed path and shares any other nested branches.
+This example replaces the changed path and shares any other nested branches.
 
 **Diagram.**
 
@@ -1635,7 +1643,7 @@ flowchart LR
 const count: number = "2";
 ```
 
-is rejected before execution.
+This example is rejected before execution.
 
 **Diagram.**
 
@@ -1660,7 +1668,7 @@ flowchart LR
 interface User { id: string } interface User { name: string }
 ```
 
-merges both fields. `type Status = "draft" | "published";` names a union.
+This example merges both fields. `type Status = "draft" | "published";` names a union.
 
 **Diagram.**
 
@@ -1685,7 +1693,7 @@ flowchart LR
 function length(x: unknown) { return typeof x === "string" ? x.length : 0; }
 ```
 
-safely handles unknown input.
+This example safely handles unknown input.
 
 **Diagram.**
 
@@ -2054,7 +2062,7 @@ flowchart LR
 const raw: unknown = JSON.parse('{"port":"3000"}');
 ```
 
-preserves uncertainty. Check the object's port type before treating it as a number.
+This example preserves uncertainty. Check the object's port type before treating it as a number.
 
 **Diagram.**
 
@@ -2129,7 +2137,7 @@ flowchart LR
 const item = { id: "u1", name: "Asha" }; const identified: { id: string } = item;
 ```
 
-is accepted.
+This example is accepted.
 
 **Diagram.**
 
@@ -2228,7 +2236,7 @@ flowchart LR
 const routes = { home: "/", admin: "/admin" } satisfies Record<string, string>;
 ```
 
-checks the values while keeping the known keys home and admin.
+This example checks the values while keeping the known keys home and admin.
 
 **Diagram.**
 
@@ -3844,41 +3852,103 @@ flowchart LR
 
 **P2**
 
-**Answer.** This teaching implementation stores one internal promise to model executor errors, chaining, thenable adoption and microtask scheduling. It is a wrapper exercise. A from-scratch Promise implementation must implement the resolution procedure, including cycle detection and once-only thenable settlement.
+**Answer.** Keep the settlement state, subscribers and settled value on the instance. Call the executor synchronously, run reactions as microtasks, and resolve each child from its handler’s return value. The first call to resolve or reject locks the outcome even if it adopts a still-pending thenable. This implementation covers these core instance semantics; native static combinators, subclass species and host rejection reporting are outside the exercise.
 
 **Example.**
 
 ```js
 class MiniPromise {
-  #promise;
+  #state = "pending";
+  #value;
+  #subscribers = [];
+
   constructor(executor) {
-    this.#promise = new Promise(executor);
+    if (typeof executor !== "function") throw new TypeError("Expected executor");
+    let locked = false;
+    const resolve = value => {
+      if (locked) return;
+      locked = true;
+      this.#adopt(value);
+    };
+    const reject = reason => {
+      if (locked) return;
+      locked = true;
+      this.#settle("rejected", reason);
+    };
+    try { executor(resolve, reject); } catch (error) { reject(error); }
   }
+
+  #adopt(value) {
+    if (value === this) {
+      this.#settle("rejected", new TypeError("Self-resolution"));
+      return;
+    }
+    if (value !== null && (typeof value === "object" || typeof value === "function")) {
+      let then;
+      try { then = value.then; }
+      catch (error) { this.#settle("rejected", error); return; }
+      if (typeof then === "function") {
+        queueMicrotask(() => {
+          let called = false;
+          try {
+            then.call(value, next => {
+              if (!called) { called = true; this.#adopt(next); }
+            }, error => {
+              if (!called) { called = true; this.#settle("rejected", error); }
+            });
+          } catch (error) {
+            if (!called) this.#settle("rejected", error);
+          }
+        });
+        return;
+      }
+    }
+    this.#settle("fulfilled", value);
+  }
+
+  #settle(state, value) {
+    this.#state = state;
+    this.#value = value;
+    for (const run of this.#subscribers) queueMicrotask(run);
+    this.#subscribers = [];
+  }
+
   then(onValue, onError) {
     return new MiniPromise((resolve, reject) => {
-      this.#promise.then(onValue, onError).then(resolve, reject);
+      const run = () => {
+        const fulfilled = this.#state === "fulfilled";
+        const handler = fulfilled ? onValue : onError;
+        if (typeof handler !== "function") {
+          (fulfilled ? resolve : reject)(this.#value);
+          return;
+        }
+        try { resolve(handler(this.#value)); } catch (error) { reject(error); }
+      };
+      if (this.#state === "pending") this.#subscribers.push(run);
+      else queueMicrotask(run);
     });
   }
-  catch(onError) {
-    return this.then(undefined, onError);
-  }
+
+  catch(handler) { return this.then(undefined, handler); }
 }
 
+const events = [];
 new MiniPromise(resolve => resolve(2))
-  .then(value => value * 3)
-  .then(value => console.assert(value === 6));
+  .then(value => { events.push(value); return { then: done => done(value * 3) }; })
+  .then(value => console.assert(value === 6 && events.join() === "sync,2"));
+events.push("sync");
 ```
 
 **Diagram.**
 
 ```mermaid
 flowchart LR
-    N0["Run executor"]
-    N1["Delegate settlement and scheduling"]
-    N0 --> N1
-    N2["Create a wrapper for each chained result"]
-    N1 --> N2
+    A["Executor resolves with thenable"] --> B["Lock outcome; wait for thenable"]
+    B --> C["Settle and queue subscribers"]
+    C --> D["Each handler determines its child promise"]
 ```
+
+**Interviewer follow-up.** Why have both a lock and a pending state? If resolve adopts a pending promise and the executor immediately calls reject, the outer promise must still follow the adopted promise. A pending-state check alone would let the second call win.
 
 ### 40. Deduplicate simultaneous API requests.
 

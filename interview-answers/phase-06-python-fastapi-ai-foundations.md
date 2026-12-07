@@ -1275,6 +1275,10 @@ flowchart TD
 
 **Interview answer.** FastAPI runs a normal synchronous path operation in a thread pool. An async path operation executes on the event loop. A synchronous helper called directly inside async def does not automatically move to that pool.
 
+**Interviewer follow-up.** After a synchronous model SDK call moves into an async endpoint, health checks stall while CPU usage stays low. What would you measure?
+
+Measure event-loop lag alongside SDK latency under concurrent load. A blocking network call can hold the loop while the CPU is idle. Use an async client or offload the blocking call to a bounded worker pool. Set a provider timeout and repeat the load test, tracking queue wait and health-check latency.
+
 **Worked example**
 
 ```python

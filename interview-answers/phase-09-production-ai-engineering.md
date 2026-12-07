@@ -144,6 +144,10 @@ flowchart TD
 
 **Answer.** Judges can favor verbosity, position or familiar style and share factual errors with the candidate model. Randomize ordering, test swapped comparisons and evaluate judge accuracy on hard negatives.
 
+**Interviewer follow-up.** Your judge prefers the new answer in 70 of 100 pairs. When would you distrust that result?
+
+Blind model identity and repeat with answer order swapped. If 25 pairs flip preference, inspect those pairs with human reviewers using the same rubric. Report stable wins, losses, ties and flips separately. Check critical policy errors even among stable wins because two consistently applied judgments can share the same factual mistake.
+
 **Example**
 
 ```text

@@ -18,11 +18,12 @@ flowchart TD
     E --> K{"Outcome known?"}
     K -->|No| C["Reconcile original operation"]
     K -->|Yes| L["Persist receipt and audit event"]
-    C --> L
+    C -->|Authoritative result found| L
+    C -->|Still unknown| U["Keep pending and escalate for reconciliation"]
     L --> T
 ```
 
-The reconciliation arrow assumes an authoritative outcome becomes known. If it remains unknown, keep the run pending or escalate. Never manufacture a receipt to reach the final node.
+Tell the customer the exchange is pending while the provider outcome remains unknown. Persist the original operation ID so the next worker can continue reconciliation.
 
 ## Live case 1 — A customer asks for an exchange (15 minutes)
 

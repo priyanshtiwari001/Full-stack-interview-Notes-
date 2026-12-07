@@ -15,7 +15,7 @@ Return the indices of two distinct entries whose sum equals the target. Assume e
 [3,3], target 6 → [0,1]
 ```
 
-Return two distinct **indices** whose values add to the target. Use the corrected example below: exactly one pair sums to 10.
+**Interviewer follow-up.** Why look up the complement before storing the current index? Trace the duplicate case above. At index 0 the map is empty, so store 3. At index 1 the map contains the earlier 3, so return both indices. Storing first could pair index 0 with itself. The table traces a second input with target 10.
 
 | Index | Value | Complement | Action |
 |---:|---:|---:|---|
